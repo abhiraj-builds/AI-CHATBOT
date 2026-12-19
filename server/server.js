@@ -1,16 +1,31 @@
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-// import { OpenAI } from "openai/client.js";
 import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
 const app = express();
 
-app.use(cors({
-  origin: "http://localhost:5173",
-}));
+// Allowed frontend URLs
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+// CORS configuration
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+  })
+);
 
 app.use(express.json());
 
@@ -19,12 +34,17 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
+// Home route
+app.get("/", (req, res) => {
+  res.send("AI Chatbot Backend is running!");
+});
+
 // Health check
 app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
 
-// POST /api/chat
+// Chat API
 app.post("/api/chat", async (req, res) => {
   try {
     const { messages = [] } = req.body || {};
@@ -62,8 +82,14 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3001;
+// Start local server only
+if (process.env.NODE_ENV !== "production") {
+  const PORT = process.env.PORT || 3001;
 
-app.listen(PORT, () => {
-  console.log(`✅ Gemini API ready on http://localhost:${PORT}`);
-});
+  app.listen(PORT, () => {
+    console.log(`Gemini API ready on http://localhost:${PORT}`);
+  });
+}
+
+// Export Express app for Vercel
+export default app;
